@@ -10,3 +10,6 @@ contract_types: [apprentissage, professionnalisation]
 category_weights: {public: 1.0, conseil: 0.8, ingenierie: 0.6, climatetech: 0.4, finance: 0.5}
 rocchio: {alpha: 0.4, beta: 0.5, gamma: 0.3}
 top_n_llm: 10
+embedding_model: intfloat/multilingual-e5-small
+# Priorité de source pour le dédoublonnage inter-sources (du + prioritaire au -).
+source_priority: [lba, france_travail, manual, adzuna, email]

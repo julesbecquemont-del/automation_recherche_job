@@ -6,3 +6,4 @@ imap-tools>=1.5
 beautifulsoup4>=4.12
 lxml>=5.0
 readability-lxml>=0.8
+sentence-transformers>=2.7
