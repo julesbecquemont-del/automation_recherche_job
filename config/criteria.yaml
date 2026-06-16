@@ -1,0 +1,12 @@
+rome_codes: [A1303, H1206, A1204]
+keywords: [environnement, énergies renouvelables, biodiversité, RSE, développement durable, transition écologique]
+geo:
+  departments: ["75","77","78","91","92","93","94","95","76"]   # Île-de-France + Seine-Maritime (Rouen)
+  anchors:   # pour les API à coordonnées + rayon (ex. LBA)
+    - {name: Paris, lat: 48.8566, lon: 2.3522, radius_km: 30}
+    - {name: Rouen, lat: 49.4432, lon: 1.0993, radius_km: 30}
+  allow_full_remote: true
+contract_types: [apprentissage, professionnalisation]
+category_weights: {public: 1.0, conseil: 0.8, ingenierie: 0.6, climatetech: 0.4, finance: 0.5}
+rocchio: {alpha: 0.4, beta: 0.5, gamma: 0.3}
+top_n_llm: 10

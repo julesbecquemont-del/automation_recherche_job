@@ -1,0 +1,15 @@
+# Secrets — JAMAIS commités
+.env
+
+# Environnement virtuel Python
+.venv/
+
+# Caches Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Caches outils
+.streamlit/secrets.toml
+.pytest_cache/
+.mypy_cache/
