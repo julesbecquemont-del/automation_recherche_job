@@ -38,9 +38,14 @@ def get_client() -> Client:
 
 
 def _clean(offer: dict) -> dict:
-    """Ne garde que les colonnes autorisées et force source_type='api'."""
+    """Ne garde que les colonnes autorisées ; source_type='api' par défaut.
+
+    Les connecteurs API ne renseignent pas `source_type` → défaut 'api'.
+    Les sources e-mail / manuel fournissent explicitement 'email' / 'manual',
+    qui est alors préservé.
+    """
     row = {k: v for k, v in offer.items() if k in ALLOWED_COLUMNS}
-    row["source_type"] = "api"
+    row.setdefault("source_type", "api")
     return row
 
 
