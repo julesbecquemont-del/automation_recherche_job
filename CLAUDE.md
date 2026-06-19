@@ -21,7 +21,7 @@ Outil **personnel, gratuit, légal et partageable** qui agrège des offres d'**a
 
 - **Python 3.11+**, environnement virtuel + `requirements.txt`. `pip install` avec venv.
 - **Streamlit** = front **et** orchestrateur (`app.py`).
-- **Supabase** (Postgres) + extension **`pgvector`**. Migrations SQL dans `db/migrations/`. Les colonnes `offers.embedding` et `profile.profile_vector` existent en base mais sont dormantes (embeddings retirés du pipeline actif en 4d).
+- **Supabase** (Postgres) + extension **`pgvector`** (extension conservée, colonnes vectorielles supprimées en migration 0004). Migrations SQL dans `db/migrations/`.
 - **Gemini Flash** pour le jugement classant (`llm_score` 0-100), la synthèse des feedbacks (`learned_preferences`) et l'annotation (`llm_note`). Batch + cache. Journal de tokens dans `usage_log`.
 - **`learning.py`** : synthèse LLM des feedbacks → `profile.learned_preferences` (texte structuré injecté dans le prompt de jugement). Déclenché si ≥ `synthesis_min_new_feedback` nouveaux feedbacks.
 - **`usage.py`** : journalise chaque appel LLM dans `usage_log` (prompt/output/total tokens, action).
@@ -49,7 +49,7 @@ Outil **personnel, gratuit, légal et partageable** qui agrège des offres d'**a
 - **Flux mots-clés (filet de rappel)** sur FT (`motsCles`) et Adzuna (`what`) : environnement, énergies renouvelables, biodiversité, RSE, développement durable, transition écologique. **Ne jamais élargir le ROME pour gagner du rappel — ajouter des mots-clés à la place.**
 - **Filtres durs** : contrat = alternance ; géo = Île-de-France OU Rouen/Seine-Maritime OU 100 % télétravail ; statut actif.
 - **Préférences douces (poids décroissant)** : public/policy > conseil > ingénierie technique > climate-tech.
-- **Pétroliers** : malus de scoring sur l'entreprise, **partiellement compensé si l'offre est EnR** (elles restent visibles). Communiqué au LLM dans le prompt système (`score.py` fournit `_is_oil` / `_is_enr`).
+- **Pétroliers** : le rejet des entreprises fossiles est géré par le LLM via le profil candidat et les préférences apprises — pas par du code. Les offres EnR chez des pétroliers restent visibles et le LLM pondère.
 - **Finance verte** : valorisée seulement si exigeante (pas de fossile, financement additionnel/impact) → jugement LLM, pas un code.
 - **Dédoublonnage** : unique `(source_name, external_id)` (intra-source) + `dedup_hash = normalize(titre+entreprise+lieu)` (inter-sources), origines multiples conservées dans `seen_on`.
 
@@ -86,7 +86,7 @@ Classement final = `llm_score` (0-100, Gemini Flash). Le LLM reçoit pour chaque
 1. **Migrations** : tables `offers` / `feedback` / `profile` / `usage_log`, `pgvector`, index.
 2. **Sources API** : France Travail (ROME + mots-clés, OAuth2, throttling), La Bonne Alternance, Adzuna. *Donne des données réelles immédiatement pour tester la suite.*
 3. **E-mail (IMAP)** + **ajout manuel** (JSON-LD/readability).
-4. **Moteur** : `dedup.py`, `llm_annotate.py` (jugement classant), `learning.py` (synthèse feedbacks), `usage.py` (journal tokens), `score.py` (heuristiques catégorie/pétrolier).
+4. **Moteur** : `dedup.py`, `llm_annotate.py` (jugement classant — `judge_new()` / `rejudge_all()`), `learning.py` (synthèse feedbacks + few-shot examples), `usage.py` (journal tokens), `ranking.py` (`get_ranked_offers()`).
 5. **App Streamlit** (`app.py`) : liste classée, total visible, 5 actions (ajout manuel, supprimer périmée/pourvue, like, dislike, j'ai candidaté), badges d'origine, liens directs, bouton « Mettre à jour ».
 6. **Keep-alive** : `.github/workflows/keepalive.yml` (ping Supabase hebdomadaire).
 

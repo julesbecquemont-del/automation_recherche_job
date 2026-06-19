@@ -38,21 +38,27 @@ fournis. Actualise la synthèse précédente si elle existe. Réponds en frança
 """
 
 
-def _call_with_backoff(model, prompt: str, mime: str = "text/plain"):
-    """Appelle model.generate_content avec backoff exponentiel sur 429."""
-    import google.api_core.exceptions as gexc
-
+def _call_with_backoff_gen(generate_fn):
+    """Appelle generate_fn() avec backoff exponentiel sur 429 et 503."""
     for attempt in range(MAX_RETRIES):
         try:
-            return model.generate_content(
-                prompt,
-                generation_config={"response_mime_type": mime},
+            return generate_fn()
+        except Exception as exc:
+            msg = str(exc)
+            is_retryable = (
+                "429" in msg
+                or "503" in msg
+                or "ResourceExhausted" in type(exc).__name__
+                or "ServiceUnavailable" in type(exc).__name__
+                or "UNAVAILABLE" in msg
             )
-        except gexc.ResourceExhausted:
+            if not is_retryable:
+                raise
             if attempt == MAX_RETRIES - 1:
                 raise
             wait = min(INITIAL_BACKOFF * (2 ** attempt), MAX_BACKOFF)
-            print(f"  ⏳ 429 reçu, attente {wait:.0f} s (tentative {attempt + 1}/{MAX_RETRIES})…")
+            code = "503" if "503" in msg or "UNAVAILABLE" in msg else "429"
+            print(f"  ⏳ {code} reçu, attente {wait:.0f} s (tentative {attempt + 1}/{MAX_RETRIES})…")
             time.sleep(wait)
     raise RuntimeError("Backoff épuisé sans succès.")
 
@@ -136,11 +142,22 @@ def update_learned_preferences() -> str | None:
         parts.append("Offres rejetées :\n" + "\n".join(negatifs))
     prompt = "\n\n".join(parts)
 
-    import google.generativeai as genai
+    from google import genai as google_genai
+    from google.genai import types as gtypes
 
-    genai.configure(api_key=env("GEMINI_API_KEY"))
-    model = genai.GenerativeModel(model_name, system_instruction=_SYSTEM_INSTRUCTION)
-    response = _call_with_backoff(model, prompt, mime="text/plain")
+    google_genai_client = google_genai.Client(api_key=env("GEMINI_API_KEY"))
+
+    def _generate():
+        return google_genai_client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=gtypes.GenerateContentConfig(
+                system_instruction=_SYSTEM_INSTRUCTION,
+                response_mime_type="text/plain",
+            ),
+        )
+
+    response = _call_with_backoff_gen(_generate)
 
     usage.log_usage("synthese", response)
     synthesis = (response.text or "").strip()
