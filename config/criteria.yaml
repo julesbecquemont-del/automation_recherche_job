@@ -9,7 +9,34 @@ geo:
 contract_types: [apprentissage, professionnalisation]
 category_weights: {public: 1.0, conseil: 0.8, ingenierie: 0.6, climatetech: 0.4, finance: 0.5}
 rocchio: {alpha: 0.4, beta: 0.5, gamma: 0.3}
-top_n_llm: 10
+top_n_llm: 10          # conservé pour rétrocompatibilité
+llm_candidate_pool: 40  # taille du pool cosinus soumis au LLM classant (4c+)
 embedding_model: intfloat/multilingual-e5-small
 # Priorité de source pour le dédoublonnage inter-sources (du + prioritaire au -).
 source_priority: [lba, france_travail, manual, adzuna, email]
+
+# --- Scoring (étape 4b) -------------------------------------------------------
+# Entreprises pétrolières : malus de scoring (atténué si l'offre est EnR).
+oil_companies: [TotalEnergies, Total, Shell, BP, ExxonMobil, Exxon, Chevron, Eni,
+                Equinor, ConocoPhillips, Aramco, Petronas, Repsol, Gazprom]
+# Mots-clés EnR : repèrent une vraie offre renouvelable (atténue le malus pétrolier).
+enr_keywords: [éolien, offshore, solaire, photovoltaïque, renouvelable, EnR,
+               hydrogène, biomasse, méthanisation]
+# Poids du signal « j'ai candidaté » côté positif (Rocchio).
+applied_strong_weight: 2
+
+scoring:                          # tout éditable, jamais en dur dans le code
+  # category_bonus_scale retiré en 4c : le bonus catégorie était redondant avec le LLM.
+  oil_malus: 0.25                 # malus pétrolier de base (sur un cosinus ~[-1,1])
+  oil_malus_enr_factor: 0.3       # malus ×0.3 si l'offre est EnR (reste visible)
+
+negative_cold_start:
+  initial_weight: 1.0             # poids du centroïde « repoussoirs » à 0 dislike réel
+  fade_per_dislike: 0.34          # estompe ; ~0 vers 3 dislikes réels
+
+# Alias auto-suivi du Gemini Flash courant (évite de devenir obsolète). Éditable.
+llm_model: gemini-flash-latest
+
+# --- Apprentissage continu (étape 4d) ----------------------------------------
+synthesis_min_new_feedback: 3   # feedbacks min pour déclencher une synthèse
+few_shot_k: 3                   # exemples positifs/négatifs dans le prompt de jugement

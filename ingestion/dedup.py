@@ -14,13 +14,27 @@ from ingestion.config import load_criteria
 from ingestion.db import get_client
 
 
+def _normalize_city(location: str | None) -> str:
+    """Nettoie la ville avant le hash : retire un préfixe département « 92 - ».
+
+    Ex. « 92 - Nanterre » → « Nanterre », « 75 – Paris » → « Paris ».
+    (Accents/ponctuation/casse sont gérés en aval par `compute_dedup_hash`.)
+    Renforce le match inter-sources sans fuzzy : c'est toujours un match exact
+    après normalisation.
+    """
+    if not location:
+        return ""
+    return re.sub(r"^\s*\d{2,3}\s*[-–—]\s*", "", location).strip()
+
+
 def compute_dedup_hash(title: str | None, company: str | None, location: str | None) -> str:
     """Normalise titre+entreprise+lieu en une empreinte stable.
 
     Minuscules, accents supprimés (unicodedata NFKD), ponctuation retirée,
-    espaces normalisés. Champs manquants → chaîne vide.
+    espaces normalisés. La ville passe d'abord par `_normalize_city` (retrait
+    d'un préfixe département). Champs manquants → chaîne vide.
     """
-    raw = "|".join((title or "", company or "", location or ""))
+    raw = "|".join((title or "", company or "", _normalize_city(location)))
     decomposed = unicodedata.normalize("NFKD", raw)
     without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
     lowered = without_accents.lower()
@@ -28,16 +42,17 @@ def compute_dedup_hash(title: str | None, company: str | None, location: str | N
     return re.sub(r"\s+", " ", no_punct).strip()
 
 
-def backfill_dedup_hash() -> int:
-    """Calcule `dedup_hash` pour les offres qui n'en ont pas. Retourne le nb traité."""
+def backfill_dedup_hash(recompute: bool = False) -> int:
+    """Calcule `dedup_hash` pour les offres qui n'en ont pas. Retourne le nb traité.
+
+    `recompute=True` : recharge **toutes** les offres et réécrit le hash (à lancer
+    après un changement de normalisation, ex. ajout de `_normalize_city`).
+    """
     client = get_client()
-    rows = (
-        client.table("offers")
-        .select("id,title,company,location")
-        .is_("dedup_hash", "null")
-        .execute()
-        .data
-    )
+    query = client.table("offers").select("id,title,company,location")
+    if not recompute:
+        query = query.is_("dedup_hash", "null")
+    rows = query.execute().data
     if not rows:
         return 0
 
